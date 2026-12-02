@@ -68,3 +68,17 @@ def getEmail(message):
             print("please correct gmail enter, for example: example@gmail.com")
          
 
+def getRole(message):
+    while True:
+        try:
+            value = input(message)
+        except Exception as e:
+            print("error", e)
+            continue
+        if len(value) == 0:
+            print("role must not empty")
+            continue
+        if value == "admin" or value == "customer":
+            return value
+        else:
+            print("role must be admin or customer")

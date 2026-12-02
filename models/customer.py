@@ -7,7 +7,7 @@ class Customer(User):
 
 
 
-    def viewProducts(self):
+    def viewProducts(self, pr):
         pass
 
 
