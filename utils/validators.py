@@ -64,7 +64,7 @@ def getEmail(message):
             continue
         if value.endswith("@gmail.com") and value.count("@gmail.com") == 1:
            return value
-        else:
+        else: 
             print("please correct gmail enter, for example: example@gmail.com")
-        
+         
 
