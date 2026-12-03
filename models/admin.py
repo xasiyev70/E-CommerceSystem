@@ -5,8 +5,8 @@ class Admin(User):
         super().__init__(id, name, surname, email, password, role, createdAt)
 
 
-    def addProduct(self):
-        pass
+    def addProduct(self, name, description, price, quantity, category):
+        
 
 
     def updateProduct(self):
