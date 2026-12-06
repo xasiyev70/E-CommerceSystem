@@ -24,7 +24,7 @@ class Order:
         self.shippingAddress = shippingAddress
         self.orderDate = orderDate or createAt()
         self.status = status
-
+ 
     @property
     def totalPrice(self):
         return sum(item.getSubtotal() for item in self.items)
