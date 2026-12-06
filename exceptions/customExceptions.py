@@ -35,7 +35,7 @@ class GmailError(ValidationError):
         if len(gmail.strip()) < 15:
             raise cls("gmailin adi minimum 15 simvol olmalidir")
         if gmail.count("@gmail.com") != 1 or not gmail.endswith("@gmail.com"):
-            raise cls("gmaili dogru yaradin,meselen: name@gmail.com")
+            raise cls("gmaili dogru yaradin,meselen: name@gmail.com") 
         
 class PasswordMismatchError(ValidationError):
     @classmethod
