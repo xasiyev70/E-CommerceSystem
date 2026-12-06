@@ -1,23 +1,54 @@
-class CustomException(Exception):
+class EcommerceError(Exception):
+    """Layihənin bütün xətalarinin əsas class-i"""
+
+
+
+class ValidationError(EcommerceError):
     def __init__(self, message):
         self.message = message
-        super().__init__(self.message)
+        super().__init__(f"{self.__class__.__name__}:{message}")
 
-    @staticmethod
-    def nameAndSurnameExceptions(value):
-        if len(value) < 3:
-            raise CustomException("Name and surname simvols bigger than two characters")
-    @staticmethod
-    def passwordExceptions(value):
-        if len(value) < 8:
-            raise CustomException("Password simvols are bigger than seven characters")
 
-    @staticmethod
-    def emailExceptions(value):
-        if not value.endswith("@gmail.com") or value.count("@gmail.com") != 1:
-            raise CustomException("Email must be a valid Gmail address")
+class NameAndSurnameError(ValidationError):
+    @classmethod
+    def check(cls, name, surname):
+        if len(name.strip()) == 0 or len(surname.strip()) == 0:
+            raise cls("Ad və soyad boş ola bilməz")
+        if len(name.strip()) < 3 or len(surname.strip()) < 3:
+            raise cls("Ad və soyad 3 simvoldan az ola bilməz")
 
-    @staticmethod
-    def roleExceptions(value):
-        if value != "admin" and value != "customer":
-            raise CustomException("Role must be either 'admin' or 'customer'")
+class PasswordError(ValidationError):
+    @classmethod
+    def check(cls,password):
+        if len(password.strip()) == 0:
+            raise cls("Password bos ola bilmez")
+        if len(password.strip()) < 8:
+            raise cls("passwordda simvol sayi 7den yuxari olmalidir")
+        count = sum(1 for i in password if i.isupper())
+        if count < 1:
+            raise cls("passworda minimum 1 boyuk herf olmalidir")
+class GmailError(ValidationError):
+    @classmethod
+    def check(cls,gmail):
+        if len(gmail.strip()) == 0:
+            raise cls("Gmail bos ola bilmez")
+        if len(gmail.strip()) < 15:
+            raise cls("gmailin adi minimum 15 simvol olmalidir")
+        if gmail.count("@gmail.com") != 1 or not gmail.endswith("@gmail.com"):
+            raise cls("gmaili dogru yaradin,meselen: name@gmail.com")
+        
+class PasswordMismatchError(ValidationError):
+    @classmethod
+    def check(cls,password,confirmPassword):
+        if len(password.strip()) == 0 or len(confirmPassword.strip()) == 0:
+            raise cls("password ve confirmPassword bos ola bilmez")
+        if password.strip() != confirmPassword.strip():
+            raise cls("confirmPassword emeliyyati ugurlu olmadi")
+
+class RoleError(ValidationError):
+    @classmethod
+    def check(cls,role):
+        if len(role.strip()) == 0:
+            raise cls("role bos ola bilmez")
+        if role.strip().lower() != "customer" and role.strip().lower() != "admin":
+            raise cls("roleu duzgun daxil edin")

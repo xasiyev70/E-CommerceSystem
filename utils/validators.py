@@ -1,50 +1,106 @@
-from exceptions.customExceptions import CustomException
-
-
-def getNameAndSurname(prompt="Ad və ya soyad daxil edin: "):
+import hashlib
+import hmac
+import secrets
+from exceptions.customExceptions import *
+def getNameAndSurname():
     while True:
-        value = input(prompt)
         try:
-            CustomException.nameAndSurnameExceptions(value)
-            return value
-        except CustomException as e:
-            print(e.message)
+            name = input("Ad: ")
+            surname = input("Soyad: ")
+            NameAndSurnameError.check(name, surname)
+            return name.strip(), surname.strip()
+        except NameAndSurnameError as e:
+            print(e)
 
-
-def getPassword(prompt="Şifrə daxil edin: "):
+def getPassword():
     while True:
-        value = input(prompt)
         try:
-            CustomException.passwordExceptions(value)
-            return value
-        except CustomException as e:
-            print(e.message)
+            password = input("Password:").strip()
+            PasswordError.check(password)
+            return password
+        except PasswordError as e:
+            print(e)
 
-
-def getEmail(prompt="Email daxil edin: "):
+def getGmail():
     while True:
-        value = input(prompt)
         try:
-            CustomException.emailExceptions(value)
-            return value
-        except CustomException as e:
-            print(e.message)
+            gmail = input("gmail:")
+            GmailError.check(gmail)
+            return gmail.strip()
+        except GmailError as e:
+            print(e)
 
-
-def getRole(prompt="Rol daxil edin (admin/customer): "):
+def getConfirmPassword(password):
     while True:
-        value = input(prompt)
         try:
-            CustomException.roleExceptions(value)
-            return value
-        except CustomException as e:
-            print(e.message)
+            confirmPassword = input("confirmPassword:").strip()
+            PasswordMismatchError.check(password,confirmPassword)
+            return confirmPassword
+        except PasswordMismatchError as e:
+            print(e)
+
+def getPrice(): 
+      while True:
+        try:
+            value = float(input("qiymet daxil edin:"))
+        except ValueError as e:
+            print(e,"zehmet olmasa kesr eded tipinde qiymet daxil edin")
+            continue
+        if value <= 0:
+            print("qiymet menfi ve 0 ola bilmez")
+            continue
+        return value
+
+def getInt(): 
+      while True:
+        try:
+            value = int(input("data daxil edin:"))
+        except ValueError as e :
+            print(e,"zehmet olmasa tam eded tipinde qiymet daxil edin")
+            continue
+        if value < 1:
+            print("data menfi ve sifir ola bilmez")
+            continue
+        return value
 
 
-name = getNameAndSurname("Ad daxil edin: ")
-surname = getNameAndSurname("Soyad daxil edin: ")
-password = getPassword()
-email = getEmail()
-role = getRole()
+def getStock(): 
+      while True:
+        try:
+            value = int(input("data daxil edin:"))
+        except ValueError as e:
+            print(e,"zehmet olmasa tam eded tipinde qiymet daxil edin")
+            continue
+        if value < 0:
+            print("data menfi  ola bilmez")
+            continue
+        return value
 
-print(name, surname, password, email, role)
+def getRole():
+    while True:
+      try:
+        role = input("role daxil edin:")
+        RoleError.check(role)
+      except Exception as e:
+        print(e)
+        continue 
+      return role.strip().lower()
+
+def getText():
+    while True:
+        value = input("data daxil edin:")
+        if len(value.strip()) == 0:
+            print("data bos ola bilmez")
+            continue
+        return value.strip()
+
+def hash_password(password):
+    salt = secrets.token_bytes(16)      
+    key = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    return salt.hex() + ":" + key.hex()
+
+def verify_password(password, password_hash):
+    salt_hex, key_hex = password_hash.split(":")
+    key = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex),
+                         n=2**14, r=8, p=1)
+    return hmac.compare_digest(key.hex(), key_hex)
