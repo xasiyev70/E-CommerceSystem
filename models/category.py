@@ -1,31 +1,28 @@
+from utils.helpers import unikalID
+
+
 class Category:
-    def __init__(self, id, name, description,isActive = True):
-        self.id = id
+    def __init__(self, name, description, id=None, is_active=True):
+        self.id = id or unikalID()
         self.name = name
         self.description = description
-        self.isActive = isActive
-
-    def addCategory(self, name, description):
-        self.name = name
-        self.description = description
-
-  
-        
+        self.is_active = is_active
 
     def updateCategory(self, name, description):
         self.name = name
         self.description = description
 
-    def deleteCategory(self, categoryId):
-        self.isActive = False   
-        self.categoryId = categoryId
-        
+    def deactivate(self):
+        self.is_active = False
 
-    def searchCategory(self, categoryId):
-        self.categoryId = categoryId
-        return self.categoryId
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "description": self.description,
+            "is_active": self.is_active,
+        }
 
-    def showAllCategories(self, categories):
-        self.categories = categories
-        return self.categories
-    
+    @classmethod
+    def from_dict(cls, data):
+        return cls(**data)
