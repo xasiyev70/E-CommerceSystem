@@ -12,7 +12,7 @@ def login(gmail, password):
         user = auth.login(gmail, password)
         return f"✅ {user.get_dashboard()}"
     except EcommerceError as e:
-        return f"⚠️ {e.message}"
+        return f"error {e.message}"
 
 
 def register(name, surname, gmail, password, confirm):
@@ -20,7 +20,7 @@ def register(name, surname, gmail, password, confirm):
         auth.register(name, surname, gmail, password, confirm)
         return "✅ Qeydiyyat uğurludur, indi daxil ola bilərsiniz"
     except EcommerceError as e:
-        return f"⚠️ {e.message}"
+        return f"error {e.message}"
 
 
 with gr.Blocks(theme=gr.themes.Soft(primary_hue="indigo"), title="E-Commerce") as demo:
