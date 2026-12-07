@@ -1,5 +1,5 @@
-from carts import Cart
-from user import User
+from models.carts import Cart
+from models.user import User
 
 
 class Customer(User):
@@ -7,7 +7,7 @@ class Customer(User):
                  id=None, create_At=None, is_blocked=False):
         super().__init__(name, surname, gmail, password, role,
                          id, create_At, is_blocked)
-        self.cart = Cart(self.id)
+        self.cart= Cart(self.id)
 
     def get_dashboard(self):
         return f"CUSTOMER PANEL - {self.getFullNAme()}"

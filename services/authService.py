@@ -38,7 +38,7 @@ class AuthService:
         gmail = self.normalize_gmail(gmail)
         self._validate(name, surname, gmail, password)
         if self.find_by_gmail(gmail):
-            raise ValidationError("Bu email artıq qeydiyyatdan keçib")
+            raise ValidationError("Bu email artiq qeydiyyatdan keçib")
         # rol həmişə customer
         customer = Customer(name.strip(), surname.strip(), gmail,
                             hash_password(password))
@@ -54,16 +54,16 @@ class AuthService:
         if not user.check_password(password):
             raise ValidationError("Email və ya parol səhvdir")
         if user.is_blocked:
-            raise ValidationError("Hesabınız bloklanıb")
+            raise ValidationError("Hesabiniz bloklanib")
         return user
 
     def has_admin(self):
         return any(d.get("role") == "admin" for d in self.user_repo.get_all())
 
     def create_admin(self, name, surname, gmail, password):
-        """Yalnız admin yoxdursa ilkin admini yaradır."""
+        """Yalniz admin yoxdursa ilkin admini yaradir."""
         if self.has_admin():
-            raise ValidationError("Admin artıq mövcuddur")
+            raise ValidationError("Admin artiq mövcuddur")
         gmail = self.normalize_gmail(gmail)
         self._validate(name, surname, gmail, password)
         admin = Admin(name.strip(), surname.strip(), gmail,

@@ -3,11 +3,11 @@ import uuid
 from datetime import datetime
 
 
-def unikalId(): 
+def unikalID(): 
     unikalId = uuid.uuid4().hex[:8] 
     return unikalId
  
-def createdAt():
+def createAt():
     createDate = datetime.now().isoformat()
     return createDate
 
