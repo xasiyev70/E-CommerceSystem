@@ -1,5 +1,5 @@
 from exceptions.customExceptions import ValidationError
-from orderitem import OrderItem
+from models.orderitem import OrderItem
 from utils.helpers import unikalID, createAt
 
 

@@ -1,0 +1,22 @@
+[
+    {
+        "name": "Ali",
+        "surname": "Xasiyev",
+        "gmail": "xasiyev@gmail.com",
+        "password": "88235f23d55fe18a29eb206b5ae683fe:0edb1aafeaab79b665eef23a5c1ae297f9f9af4ed8df6bedce2db661fb1772c530147846618208f9dcac3e957f1dc8b04e7df397c20d869dedd35574b76188ba",
+        "role": "admin",
+        "id": "b336adeb",
+        "create_At": "2026-12-08T03:44:46.850596",
+        "is_blocked": false
+    },
+    {
+        "name": "senan",
+        "surname": "ismayilzade",
+        "gmail": "senan@gmail.com",
+        "password": "475eeb3127283829675585bafa2df721:17b60e579021337697214a599f4c0c4b149c93d2e14072ec1da9f4adc2b8fca5794e3188b8fc62cf3fc5c1fa41e174b7e1dee60de6ebf1ee144f3d169b8cbd90",
+        "role": "customer",
+        "id": "85813ac6",
+        "create_At": "2026-12-08T03:45:43.060951",
+        "is_blocked": false
+    }
+]
