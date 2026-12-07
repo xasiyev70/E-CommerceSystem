@@ -1,5 +1,5 @@
-from models.carts import Cart
-from models.user import User
+from carts import Cart
+from user import User
 
 
 class Customer(User):
