@@ -4,101 +4,125 @@ from models.product import Product
 
 
 class CartService:
+    """Customer səbəti ilə bağli bütün əməliyyatlar.
+
+    cart_repo    -> carts.json  (hər customer üçün bir sənəd, açar: customerId)
+    product_repo -> products.json
+    """
+
     def __init__(self, cart_repo, product_repo):
         self.cart_repo = cart_repo
         self.product_repo = product_repo
 
-    # ---------- daxili köməkçilər ----------
-    def _load_cart(self, customer):
+    
+    def _load(self, customer):
+        """Customer-in səbətini JSON-dan oxuyur, yoxdursa boş səbət qaytarir."""
         for data in self.cart_repo.get_all():
             if data.get("customerId") == customer.id:
-                return Cart.fromDict(data)
-        return Cart(customer.id)
+                cart = Cart.fromDict(data)
+                break
+        else:
+            cart = Cart(customer.id)
+        customer.cart = cart            
+        return cart
 
-    def _save_cart(self, cart):
-        # carts.json-da "id" yoxdur, "customerId" var; ona görə
-        # JsonRepository.update/get_by_id burada işləmir, siyahı birbaşa yazılır
-        carts = [c for c in self.cart_repo.get_all()
-                 if c.get("customerId") != cart.customerId]
-        if cart.items:                       # boş səbət saxlanmır
+    def _save(self, cart):
+
+        carts = self.cart_repo.get_all()
+        for i, data in enumerate(carts):
+            if data.get("customerId") == cart.customerId:
+                carts[i] = cart.to_dict()
+                break
+        else:
             carts.append(cart.to_dict())
         self.cart_repo.write(carts)
 
-    def _get_product(self, product_id):
-        data = self.product_repo.get_by_id(product_id)
+    def _get_product(self, productId):
+        """Məhsulu tapir; mövcud və aktiv olmalidir."""
+        data = self.product_repo.get_by_id(productId)
         if data is None:
-            raise ValidationError("Məhsul tapılmadı")
+            raise ValidationError("Məhsul tapilmadi")
         product = Product.from_dict(data)
         if not product.is_active:
-            raise ValidationError("Bu məhsul satışda deyil")
+            raise ValidationError("Məhsul aktiv deyil")
         return product
 
     @staticmethod
     def _check_quantity(quantity):
-        if not isinstance(quantity, int) or isinstance(quantity, bool):
-            raise ValidationError("Say tam ədəd olmalıdır")
+        if isinstance(quantity, bool) or not isinstance(quantity, int):
+            raise ValidationError("Say tam ədəd olmalidir")
 
-    # ---------- əsas əməliyyatlar ----------
-    def addToCart(self, customer, product_id, quantity):
+    def addToCart(self, customer, productId, quantity):
         self._check_quantity(quantity)
-        product = self._get_product(product_id)
-        cart = self._load_cart(customer)
+        product = self._get_product(productId)
+        if product.getStock() <= 0:
+            raise ValidationError("Out of Stock")
+        cart = self._load(customer)
+
         cart.addItem(product.id, product.name, product.getPrice(),
                      quantity, product.getStock())
-        self._save_cart(cart)
-        customer.cart = cart
+        self._save(cart)
         return cart
 
-    def updateQuantity(self, customer, product_id, quantity):
-        self._check_quantity(quantity)
-        cart = self._load_cart(customer)
-        if quantity == 0:
-            cart.removeItem(product_id)
-        else:
-            product = self._get_product(product_id)
-            cart.updateQuantity(product_id, quantity, product.getStock())
-        self._save_cart(cart)
-        customer.cart = cart
-        return cart
-
-    def removeFromCart(self, customer, product_id):
-        cart = self._load_cart(customer)
-        cart.removeItem(product_id)
-        self._save_cart(cart)
-        customer.cart = cart
-        return cart
-
-    def clearCart(self, customer):
-        cart = self._load_cart(customer)
-        cart.clear()
-        self._save_cart(cart)
-        customer.cart = cart
-        return cart
+    
+    def getCart(self, customer):
+        return self._load(customer)
 
     def viewCart(self, customer):
-        """Səbəti məhsulların cari vəziyyəti ilə sinxronlaşdırır.
-        (cart, xəbərdarlıqlar) qaytarır."""
-        cart = self._load_cart(customer)
+        cart = self._load(customer)
+        line = "=" * 32
+        if not cart.items:
+            return f"{line}\n          SHOPPING CART\n{line}\n\nSəbət boşdur\n{line}"
+        parts = [line, "          SHOPPING CART", line, ""]
+        for item in cart.items:
+            parts += [
+                f"Product: {item.productName}",
+                f"Price: {item.price} AZN",
+                f"Quantity: {item.quantity}",
+                f"Subtotal: {item.getSum()} AZN",
+                "",
+            ]
+        parts += ["-" * 32, f"Total: {cart.getTotal()} AZN", line]
+        return "\n".join(parts)
+
+    
+    def updateQuantity(self, customer, productId, quantity):
+        self._check_quantity(quantity)
+        cart = self._load(customer)
+        if cart.findItem(productId) is None:
+            raise ValidationError("Məhsul səbətdə yoxdur")
+        if quantity == 0:               
+            cart.removeItem(productId)
+        else:
+            product = self._get_product(productId)
+            cart.updateQuantity(productId, quantity, product.getStock())
+        self._save(cart)
+        return cart
+
+    
+    def removeFromCart(self, customer, productId):
+        cart = self._load(customer)
+        cart.removeItem(productId)     
+        self._save(cart)
+        return cart
+
+
+    def clearCart(self, customer):
+        cart = self._load(customer)
+        cart.clear()
+        self._save(cart)
+        return cart
+
+    def getCartWarnings(self, customer):
+        """Səbəti dəyişmədən problemləri (silinib/deaktiv/stok azalıb) qaytarir."""
+        cart = self._load(customer)
         warnings = []
-        for item in list(cart.items):
+        for item in cart.items:
             data = self.product_repo.get_by_id(item.productId)
             if data is None or not data.get("is_active", True):
-                cart.items.remove(item)
-                warnings.append(f"'{item.productName}' artıq satışda deyil, səbətdən çıxarıldı")
-                continue
-            product = Product.from_dict(data)
-            if product.getStock() == 0:
-                cart.items.remove(item)
-                warnings.append(f"'{item.productName}' stokda qurtarıb, səbətdən çıxarıldı")
-                continue
-            if item.quantity > product.getStock():
-                item.quantity = product.getStock()
-                warnings.append(f"'{item.productName}' sayı stoka uyğun azaldıldı: {item.quantity}")
-            if item.price != product.getPrice():
-                warnings.append(
-                    f"'{item.productName}' qiyməti dəyişib: {item.price} → {product.getPrice()}")
-                item.price = product.getPrice()
-        if warnings:
-            self._save_cart(cart)
-        customer.cart = cart
+                warnings.append(f"'{item.productName}' artiq mövcud deyil")
+            elif item.quantity > data["stock"]:
+                warnings.append(f"'{item.productName}' üçün stok azalib (qalıb: {data['stock']})")
+            elif item.price != data["price"]:
+                warnings.append(f"'{item.productName}' qiyməti dəyişib ({item.price} → {data['price']} AZN)")
         return cart, warnings

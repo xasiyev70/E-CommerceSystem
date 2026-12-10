@@ -1,1 +1,13 @@
-[]
+[
+    {
+        "id": "0aeaeb03",
+        "name": "gres",
+        "description": "bh",
+        "price": 19.5,
+        "stock": 13,
+        "categoryId": "7fe645a0",
+        "create_At": "2026-12-10T10:16:14.747748",
+        "updatedAt": "2026-12-10T10:16:14.747748",
+        "is_active": true
+    }
+]

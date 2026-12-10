@@ -36,11 +36,11 @@ cart_repo = make_repo("carts.json")
 order_repo = make_repo("orders.json")
 
 auth = AuthService(user_repo)
-users = UserService(user_repo, auth)
+users = UserService(user_repo, order_repo, auth)
 categories = CategoryService(category_repo, product_repo)
-products = ProductService(product_repo, categories)
+products = ProductService(product_repo, categories, order_repo)
 carts = CartService(cart_repo, product_repo)
-orders = OrderService(order_repo, product_repo, carts)
+orders = OrderService(order_repo, product_repo, carts, user_repo)
 
 STATUSES = list(Order.STATUSES)
 
@@ -189,7 +189,7 @@ CART_HEAD = ["Məhsul ID", "Ad", "Qiymət", "Say", "Cəmi"]
 
 def load_cart(uid):
     user = current_user(uid)
-    cart, warnings = carts.viewCart(user)
+    cart, warnings = carts.getCartWarnings(user)
     for w in warnings:
         gr.Warning(w)
     rows = [[i.productId, i.productName, money(i.price), i.quantity,
@@ -452,7 +452,7 @@ def deactivate_product(uid, product_id):
     try:
         if not product_id:
             raise ValueError("Məhsul seçin")
-        products.delete_product(current_user(uid), product_id)
+        products.deactivate_product(current_user(uid), product_id)
         gr.Info("Məhsul deaktiv edildi")
         return load_admin_products(uid)
     except Exception as e:

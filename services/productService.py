@@ -2,147 +2,168 @@ from exceptions.customExceptions import ValidationError
 from models.product import Product
 
 
-class ProductService:
-    EDITABLE_FIELDS = {"name", "description", "price", "stock", "categoryId"}
+def isNumber(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
-    def __init__(self, product_repo, category_service):
+
+class ProductService:
+
+    FIELDS = ("name", "description", "price", "stock", "categoryId")
+
+    def __init__(self, product_repo, category_service, order_repo=None):
         self.product_repo = product_repo
         self.category_service = category_service
+        self.order_repo = order_repo
 
-    # ---------- daxili köməkçilər ----------
-    @staticmethod
-    def _require_admin(user):
-        if user is None or getattr(user, "role", None) != "admin":
-            raise ValidationError("Bu əməliyyat yalnız admin üçündür")
+    
+    def _validate(self, name, description, price, stock, categoryId):
+        if not isinstance(name, str) or len(name.strip()) < 3:
+            raise ValidationError("Məhsulun adi boş olmamali və minimum 3 simvol olmalidir")
+        if not isinstance(description, str) or not description.strip():
+            raise ValidationError("Description boş ola bilməz")
+        if not isNumber(price) or price <= 0:
+            raise ValidationError("Price rəqəm və sifirdan böyük olmalidir")
+        if isinstance(stock, bool) or not isinstance(stock, int) or stock < 0:
+            raise ValidationError("Stock mənfi olmayan tam ədəd olmalidir")
+        self.category_service.checkCategoryExists(categoryId)
 
-    @staticmethod
-    def _clean_name(name):
-        name = (name or "").strip()
-        if len(name) < 2:
-            raise ValidationError("Məhsul adı minimum 2 simvol olmalıdır")
-        if len(name) > 100:
-            raise ValidationError("Məhsul adı 100 simvoldan uzun ola bilməz")
-        return name
-
-    @staticmethod
-    def _clean_price(price):
-        if isinstance(price, bool) or not isinstance(price, (int, float)):
-            raise ValidationError("Qiymət ədəd olmalıdır")
-        if price <= 0:
-            raise ValidationError("Qiymət 0-dan böyük olmalıdır")
-        return round(float(price), 2)
-
-    @staticmethod
-    def _clean_stock(stock):
-        if isinstance(stock, bool) or not isinstance(stock, int):
-            raise ValidationError("Stok tam ədəd olmalıdır")
-        if stock < 0:
-            raise ValidationError("Stok mənfi ola bilməz")
-        return stock
-
-    def _load(self, product_id):
-        data = self.product_repo.get_by_id(product_id)
+    def _get(self, productId):
+        data = self.product_repo.get_by_id(productId)
         if data is None:
-            raise ValidationError("Məhsul tapılmadı")
+            raise ValidationError("Məhsul tapilmadi")
         return Product.from_dict(data)
 
-    def _save(self, product):
-        product.markUpdated()
-        self.product_repo.update(product.id, product.to_dict())
-
-    # ---------- oxuma (müştəri) ----------
-    def getActiveProducts(self, user=None, category_id=None):
-        active_ids = {c.id for c in self.category_service.get_active_categories()}
-        products = []
-        for data in self.product_repo.get_all():
-            if not data.get("is_active", True):
-                continue
-            if data.get("categoryId") not in active_ids:
-                continue
-            if category_id is not None and data.get("categoryId") != category_id:
-                continue
-            products.append(Product.from_dict(data))
-        return sorted(products, key=lambda p: p.name.lower())
-
-    def searchProducts(self, user, keyword):
-        keyword = (keyword or "").strip().lower()
-        if not keyword:
-            raise ValidationError("Axtarış sözü boş ola bilməz")
-        return [p for p in self.getActiveProducts(user)
-                if keyword in p.name.lower()
-                or keyword in (p.description or "").lower()]
-
-    def get_product(self, product_id, user=None):
-        product = self._load(product_id)
-        is_admin = getattr(user, "role", None) == "admin"
-        if not product.is_active and not is_admin:
-            raise ValidationError("Məhsul tapılmadı")
-        return product
-
-    # ---------- admin ----------
-    def get_all_products(self, admin):
-        self._require_admin(admin)
+    def _all(self):
         return [Product.from_dict(d) for d in self.product_repo.get_all()]
 
-    def get_low_stock(self, admin, limit=5):
-        self._require_admin(admin)
-        return [p for p in self.get_all_products(admin)
-                if p.is_active and p.getStock() <= limit]
+    def _categoryName(self, categoryId):
+        try:
+            return self.category_service.getCategory(categoryId).name
+        except ValidationError:
+            return "Unknown"
 
-    def add_product(self, admin, name, description, price, stock, category_id):
-        self._require_admin(admin)
-        self.category_service.get_category(category_id)   # mövcud və aktiv olmalıdır
-        product = Product(
-            self._clean_name(name),
-            (description or "").strip(),
-            self._clean_price(price),
-            self._clean_stock(stock),
-            category_id,
-        )
+    def _search(self, products, keyword):
+        keyword = (keyword or "").strip().lower()
+        if not keyword:
+            raise ValidationError("Axtariş sözü boş ola bilməz")
+        return [p for p in products
+                if keyword == p.id.lower() or keyword in p.name.lower()
+                or keyword in self._categoryName(p.categoryId).lower()]
+
+    
+    def addProduct(self, name, description, price, stock, categoryId):
+        self._validate(name, description, price, stock, categoryId)
+        product = Product(name.strip(), description.strip(), price, stock, categoryId)
         self.product_repo.add(product.to_dict())
         return product
 
-    def update_product(self, admin, product_id, data):
-        self._require_admin(admin)
-        unknown = set(data) - self.EDITABLE_FIELDS
-        if unknown:
-            raise ValidationError(
-                "Dəyişdirilə bilməyən sahələr: " + ", ".join(sorted(unknown)))
-        if not data:
-            raise ValidationError("Dəyişiklik göstərilməyib")
+    def getAllProducts(self):
+        return self._all()
 
-        product = self._load(product_id)
-        if "categoryId" in data:
-            self.category_service.get_category(data["categoryId"])
-            product.categoryId = data["categoryId"]
-        if "name" in data:
-            product.name = self._clean_name(data["name"])
-        if "description" in data:
-            product.description = (data["description"] or "").strip()
-        if "price" in data:
-            product.setPrice(self._clean_price(data["price"]))
-        if "stock" in data:
-            product.setStock(self._clean_stock(data["stock"]))
+    def searchProductsAdmin(self, keyword):
+        return self._search(self._all(), keyword)
 
-        self._save(product)
+    def updateProduct(self, productId, data):
+        """data: yalniz dəyişən sahələr, məs. {"price": 1400}"""
+        product = self._get(productId)
+        if not data or set(data) - set(self.FIELDS):
+            raise ValidationError("Dəyişdirilə bilən sahələr: " + ", ".join(self.FIELDS))
+        new = {"name": product.name, "description": product.description,
+               "price": product.getPrice(), "stock": product.getStock(),
+               "categoryId": product.categoryId, **data}
+        self._validate(**new)           
+        product.name = new["name"].strip()
+        product.description = new["description"].strip()
+        product.setPrice(new["price"])
+        product.setStock(new["stock"])
+        product.categoryId = new["categoryId"]
+        product.markUpdated()
+        self.product_repo.update(product.id, product.to_dict())
         return product
 
+    def deleteProduct(self, productId):
+        """Sifarişlərdə varsa deaktiv edir ("deactivated"), yoxsa silir ("deleted")."""
+        product = self._get(productId)
+        used = self.order_repo is not None and any(
+            item["productId"] == productId
+            for order in self.order_repo.get_all() for item in order["items"])
+        if used:
+            product.deactivate()
+            self.product_repo.update(product.id, product.to_dict())
+            return "deactivated"
+        self.product_repo.delete(productId)
+        return "deleted"
+
+    
+    def add_product(self, admin, name, description, price, stock, category_id):
+        return self.addProduct(name, description, price, stock, category_id)
+
+    def update_product(self, admin, product_id, data):
+        return self.updateProduct(product_id, data)
+
     def delete_product(self, admin, product_id):
-        """Fiziki silmir, deaktiv edir (köhnə sifarişlər qorunur)."""
-        self._require_admin(admin)
-        product = self._load(product_id)
+        return self.deleteProduct(product_id)
+
+
+    def getActiveProducts(self, customer=None):
+        return [p for p in self._all() if p.is_active]
+
+    def searchProducts(self, customer, keyword):
+        return self._search(self.getActiveProducts(), keyword)
+
+    def filterProducts(self, customer=None, categoryId=None, minPrice=None,
+                       maxPrice=None, onlyAvailable=False, sort=None):
+        """sort: None | "asc" (Low to High) | "desc" (High to Low)"""
+        if minPrice is not None and maxPrice is not None and minPrice > maxPrice:
+            raise ValidationError("Minimum qiymət maksimum qiymətdən böyük ola bilməz")
+        products = [p for p in self.getActiveProducts()
+                    if (categoryId is None or p.categoryId == categoryId)
+                    and (minPrice is None or p.getPrice() >= minPrice)
+                    and (maxPrice is None or p.getPrice() <= maxPrice)
+                    and (not onlyAvailable or p.getStock() > 0)]
+        if sort:
+            products.sort(key=lambda p: p.getPrice(), reverse=(sort == "desc"))
+        return products
+
+    def getProductDetails(self, productId, customer=None):
+        product = self._get(productId)
+        if customer is not None and not product.is_active:
+            raise ValidationError("Məhsul tapilmadi")
+        return product
+
+    def formatProduct(self, p):
+        return (f"ID: {p.id}\nName: {p.name}\nDescription: {p.description}\n"
+                f"Price: {p.getPrice()} AZN\nStock: {p.getStockStatus()}\n"
+                f"Category: {self._categoryName(p.categoryId)}")
+
+    def activateProduct(self, productId):
+        product = self._get(productId)
+        if product.is_active:
+            raise ValidationError("Məhsul artiq aktivdir")
+        product.is_active = True
+        product.markUpdated()
+        self.product_repo.update(product.id, product.to_dict())
+        return product
+
+    def getLowStock(self, threshold=5):
+        return [p for p in self._all() if p.getStock() <= threshold]
+
+    def activate_product(self, admin, product_id):
+        return self.activateProduct(product_id)
+
+    def get_all_products(self, admin=None):
+        return self.getAllProducts()
+
+    def get_low_stock(self, admin=None, threshold=5):
+        return self.getLowStock(threshold)
+
+    def deactivateProduct(self, productId):
+        product = self._get(productId)
         if not product.is_active:
-            raise ValidationError("Məhsul artıq deaktivdir")
+            raise ValidationError("Məhsul artiq deaktivdir")
         product.deactivate()
         self.product_repo.update(product.id, product.to_dict())
         return product
 
-    def activate_product(self, admin, product_id):
-        self._require_admin(admin)
-        product = self._load(product_id)
-        if product.is_active:
-            raise ValidationError("Məhsul artıq aktivdir")
-        self.category_service.get_category(product.categoryId)  # kateqoriya aktiv olmalıdır
-        product.is_active = True
-        self._save(product)
-        return product
+    def deactivate_product(self, admin, product_id):
+        return self.deactivateProduct(product_id)

@@ -3,97 +3,123 @@ from models.category import Category
 
 
 class CategoryService:
+
+
     def __init__(self, category_repo, product_repo):
         self.category_repo = category_repo
         self.product_repo = product_repo
 
-    # ---------- daxili köməkçilər ----------
+    
     @staticmethod
-    def _require_admin(user):
-        if user is None or getattr(user, "role", None) != "admin":
-            raise ValidationError("Bu əməliyyat yalnız admin üçündür")
+    def _clean(value, field):
+        value = (value or "").strip()
+        if not value:
+            raise ValidationError(f"{field} boş ola bilməz")
+        return value
 
-    @staticmethod
-    def _clean(name, description):
-        name = (name or "").strip()
-        description = (description or "").strip()
-        if len(name) < 2:
-            raise ValidationError("Kateqoriya adı minimum 2 simvol olmalıdır")
-        if len(name) > 50:
-            raise ValidationError("Kateqoriya adı 50 simvoldan uzun ola bilməz")
-        return name, description
-
-    def _name_exists(self, name, exclude_id=None):
+    def _name_exists(self, name, exceptId=None):
+        name = name.lower()
         for data in self.category_repo.get_all():
-            if data.get("id") == exclude_id:
-                continue
-            if data.get("name", "").strip().lower() == name.lower():
+            if data["id"] != exceptId and data["name"].strip().lower() == name:
                 return True
         return False
 
-    def _load(self, category_id):
-        data = self.category_repo.get_by_id(category_id)
+    def _get(self, categoryId):
+        data = self.category_repo.get_by_id(categoryId)
         if data is None:
-            raise ValidationError("Kateqoriya tapılmadı")
+            raise ValidationError("Kateqoriya tapilmadi")
         return Category.from_dict(data)
 
-    # ---------- oxuma (hamı üçün) ----------
-    def get_active_categories(self):
-        return [Category.from_dict(d) for d in self.category_repo.get_all()
-                if d.get("is_active", True)]
+    def _hasProducts(self, categoryId):
+        return any(p.get("categoryId") == categoryId
+                   for p in self.product_repo.get_all())
 
-    def get_category(self, category_id):
-        category = self._load(category_id)
-        if not category.is_active:
-            raise ValidationError("Bu kateqoriya aktiv deyil")
-        return category
-
-    # ---------- admin əməliyyatları ----------
-    def get_all_categories(self, admin):
-        self._require_admin(admin)
-        return [Category.from_dict(d) for d in self.category_repo.get_all()]
-
-    def add_category(self, admin, name, description=""):
-        self._require_admin(admin)
-        name, description = self._clean(name, description)
+    
+    def addCategory(self, name, description):
+        name = self._clean(name, "Kateqoriya adi")
+        description = (description or "").strip()
         if self._name_exists(name):
-            raise ValidationError("Bu adlı kateqoriya artıq mövcuddur")
+            raise ValidationError("Bu adi kateqoriya artiq mövcuddur")
         category = Category(name, description)
         self.category_repo.add(category.to_dict())
         return category
 
-    def update_category(self, admin, category_id, name, description=""):
-        self._require_admin(admin)
-        category = self._load(category_id)
-        name, description = self._clean(name, description)
-        if self._name_exists(name, exclude_id=category.id):
-            raise ValidationError("Bu adlı kateqoriya artıq mövcuddur")
-        category.updateCategory(name, description)
+    
+    def getAllCategories(self, onlyActive=False):
+        categories = [Category.from_dict(d) for d in self.category_repo.get_all()]
+        if onlyActive:
+            categories = [c for c in categories if c.is_active]
+        return categories
+
+    def getCategory(self, categoryId):
+        return self._get(categoryId)
+
+    
+    def updateCategory(self, categoryId, name, description):
+        category = self._get(categoryId)
+        name = self._clean(name, "Kateqoriya adi")
+        if self._name_exists(name, exceptId=categoryId):
+            raise ValidationError("Bu adli kateqoriya artiq mövcuddur")
+        category.updateCategory(name, (description or "").strip())
         self.category_repo.update(category.id, category.to_dict())
         return category
 
-    def deactivate_category(self, admin, category_id):
-        self._require_admin(admin)
-        category = self._load(category_id)
-        if not category.is_active:
-            raise ValidationError("Kateqoriya artıq deaktivdir")
-        active_products = [
-            p for p in self.product_repo.get_all()
-            if p.get("categoryId") == category.id and p.get("is_active", True)
-        ]
-        if active_products:
+    
+    def deleteCategory(self, categoryId):
+        self._get(categoryId)
+        if self._hasProducts(categoryId):
             raise ValidationError(
-                f"Bu kateqoriyada {len(active_products)} aktiv məhsul var. "
-                "Əvvəlcə onları başqa kateqoriyaya keçirin və ya deaktiv edin")
+                "Kateqoriyaya aid məhsullar var, birbaşa silinə bilməz")
+        self.category_repo.delete(categoryId)
+
+    def deactivateCategory(self, categoryId):
+        category = self._get(categoryId)
+        if not category.is_active:
+            raise ValidationError("Kateqoriya artiq deaktivdir")
+        if self._hasProducts(categoryId):
+            raise ValidationError(
+                "Kateqoriyaya aid məhsullar var, deaktiv edilə bilməz")
         category.deactivate()
         self.category_repo.update(category.id, category.to_dict())
         return category
 
-    def activate_category(self, admin, category_id):
-        self._require_admin(admin)
-        category = self._load(category_id)
+    
+    def searchCategory(self, keyword):
+        keyword = self._clean(keyword, "Axtariş sözü").lower()
+        return [c for c in self.getAllCategories()
+                if keyword in c.name.lower() or keyword in c.description.lower()]
+
+    
+    def checkCategoryExists(self, categoryId):
+        """Mövcud və aktiv kateqoriya olmalidir (məhsul yaradanda istifadə üçün)."""
+        category = self._get(categoryId)
+        if not category.is_active:
+            raise ValidationError("Kateqoriya aktiv deyil")
+        return category
+
+    def activateCategory(self, categoryId):
+        category = self._get(categoryId)
         if category.is_active:
-            raise ValidationError("Kateqoriya artıq aktivdir")
+            raise ValidationError("Kateqoriya artiq aktivdir")
         category.is_active = True
         self.category_repo.update(category.id, category.to_dict())
         return category
+
+    # ---- main.py (UI) üçün admin ilə çağirilan adlar ----
+    def add_category(self, admin, name, description):
+        return self.addCategory(name, description)
+
+    def get_all_categories(self, admin=None):
+        return self.getAllCategories()
+
+    def get_active_categories(self):
+        return self.getAllCategories(onlyActive=True)
+
+    def update_category(self, admin, categoryId, name, description):
+        return self.updateCategory(categoryId, name, description)
+
+    def deactivate_category(self, admin, categoryId):
+        return self.deactivateCategory(categoryId)
+
+    def activate_category(self, admin, categoryId):
+        return self.activateCategory(categoryId)
